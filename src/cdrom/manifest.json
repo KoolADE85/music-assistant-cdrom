@@ -1,0 +1,11 @@
+{
+  "type": "music",
+  "domain": "cdrom",
+  "stage": "experimental",
+  "name": "CD-ROM",
+  "description": "Play the audio CD in a drive attached to the Music Assistant server.",
+  "codeowners": ["@KoolADE85"],
+  "requirements": [],
+  "documentation": "",
+  "multi_instance": true
+}

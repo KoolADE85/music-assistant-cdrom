@@ -1,0 +1,121 @@
+[project]
+name = "music-assistant-cdrom"
+description = "Music Assistant provider that plays the local CD drive"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Adrian Borrmann", email = "hello@adrianborrmann.com" }]
+version = "0.1.0"
+requires-python = ">=3.14"
+# the provider runs inside Music Assistant, which brings everything it imports
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "flatten-dict>=0.6",
+    "music-assistant @ git+https://github.com/music-assistant/server@2.11.1",
+    "pytest>=9",
+    "pytest-asyncio>=1.1",
+    "pytest-cov>=7.1.0",
+    "pytest-socket>=0.7",
+    "ruff>=0.14.1",
+    "rust-just>=1.59",
+    "ty>=0.0.1",
+    "vulture>=2.16",
+]
+
+[tool.uv]
+# nothing to build or install: src/cdrom is mounted into Music Assistant as it is
+package = false
+cache-dir = ".uv-cache"
+# WebRTC and a profiler of the MA server; they need a C compiler and nothing here uses them
+override-dependencies = [
+    "aiolibdatachannel; sys_platform == 'never'",
+    "yappi; sys_platform == 'never'",
+]
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+include = ["src", "tests"]
+
+[tool.ty.rules]
+all = "error"
+
+[tool.ty.terminal]
+error-on-warning = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = [
+    "--tb=short",
+    "--strict-markers",
+    "--strict-config",
+    "--no-header",
+    "-q",
+    "--cov",
+    "--cov-report=",
+    "--disable-socket",
+    "--allow-unix-socket",
+]
+filterwarnings = ["error"]
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+data_file = "tests/.coverage"
+
+[tool.coverage.report]
+fail_under = 95
+exclude_also = ["if TYPE_CHECKING:", "@overload"]
+
+[tool.ruff]
+src = ["src", "tests"]
+# Music Assistant's line length, so the provider can move upstream unchanged
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",
+    "F",
+    "I",
+    "N",
+    "D",
+    "B",
+    "UP",
+    "RUF",
+    "SIM",
+    "PTH",
+    "BLE",
+    "RET",
+    "ARG",
+    "ERA",
+    "PT",
+    "PLR",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.vulture]
+paths = ["src"]
+# MA calls the @override methods, setup, throttler and media_type; the rest mirror kernel and MA names
+ignore_decorators = ["@override"]
+ignore_names = [
+    "setup",
+    "throttler",
+    "media_type",
+    "metadata",
+    "NO_INFO",
+    "DRIVE_NOT_READY",
+    "DISC_OK",
+]

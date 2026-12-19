@@ -1,0 +1,123 @@
+"""Shared fixtures for the CD-ROM provider tests."""
+
+from typing import Any, ClassVar, Self
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from cdrom import SUPPORTED_FEATURES, provider
+from cdrom.discinfo import DiscInfo
+from cdrom.drive import BYTES_PER_FRAME, CdromError, DriveStatus, Toc
+from cdrom.parsers import LoadedDisc
+from cdrom.provider import CdromProvider
+
+from .helpers import DEVICE_NUMBER, EXAMPLE_DISC_ID, example_toc
+
+
+class FakeDrive:
+    """Stands in for an open drive; the class attributes set what the disc holds."""
+
+    status_value: ClassVar[DriveStatus] = DriveStatus.DISC_OK
+    toc: ClassVar[Toc | OSError] = example_toc()
+    cd_text: ClassVar[bytes | CdromError | None] = None
+    reads: ClassVar[list[tuple[int, int]]] = []
+    closed: ClassVar[int] = 0
+
+    def __init__(self, device: str) -> None:
+        """Open nothing."""
+        self.device = device
+
+    def __enter__(self) -> Self:
+        """Return the drive."""
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        """Close the drive."""
+        self.close()
+
+    def close(self) -> None:
+        """Count the close."""
+        FakeDrive.closed += 1
+
+    def device_number(self) -> str:
+        """Return the device number of a first SCSI CD drive."""
+        return DEVICE_NUMBER
+
+    def status(self) -> DriveStatus:
+        """Return the configured status."""
+        return self.status_value
+
+    def read_toc(self) -> Toc:
+        """Return the configured table of contents, or raise the configured error."""
+        if isinstance(self.toc, OSError):
+            raise self.toc
+        return self.toc
+
+    def read_cd_text(self) -> bytes | None:
+        """Return the configured CD-Text, or raise the configured error."""
+        if isinstance(self.cd_text, CdromError):
+            raise self.cd_text
+        return self.cd_text
+
+    def read_audio(self, start: int, frames: int) -> bytes:
+        """Record the read and return silence."""
+        self.reads.append((start, frames))
+        return bytes(frames * BYTES_PER_FRAME)
+
+
+@pytest.fixture
+def fake_drive(monkeypatch: pytest.MonkeyPatch) -> type[FakeDrive]:
+    """Replace the drive with a fake one holding the example disc."""
+    FakeDrive.status_value = DriveStatus.DISC_OK
+    FakeDrive.toc = example_toc()
+    FakeDrive.cd_text = None
+    FakeDrive.reads = []
+    FakeDrive.closed = 0
+    monkeypatch.setattr(provider, "Drive", FakeDrive)
+    return FakeDrive
+
+
+@pytest.fixture
+def options() -> dict[str, Any]:
+    """Return the provider's config values; missing keys get their default."""
+    return {}
+
+
+@pytest.fixture
+def mass() -> MagicMock:
+    """Return a stand-in for the Music Assistant server."""
+    server = MagicMock()
+    server.music.start_sync = AsyncMock()
+    server.player_queues.play_media = AsyncMock()
+    return server
+
+
+@pytest.fixture
+def manifest() -> MagicMock:
+    """Return a stand-in for the provider's manifest."""
+    provider_manifest = MagicMock()
+    provider_manifest.domain = "cdrom"
+    return provider_manifest
+
+
+@pytest.fixture
+def config(options: dict[str, Any]) -> MagicMock:
+    """Return a stand-in for the provider's config, answering from the options."""
+    provider_config = MagicMock()
+    provider_config.instance_id = "cdrom--test"
+    provider_config.get_value.side_effect = lambda key, default=None: options.get(key, default)
+    return provider_config
+
+
+@pytest.fixture
+def cd_provider(mass: MagicMock, manifest: MagicMock, config: MagicMock) -> CdromProvider:
+    """Return a provider with mocked dependencies and the example disc in the drive."""
+    prov = CdromProvider(mass, manifest, config, SUPPORTED_FEATURES)
+    prov._device = "/dev/cdrom"
+    prov._device_number = DEVICE_NUMBER
+    prov._disc = LoadedDisc(
+        disc_id=EXAMPLE_DISC_ID,
+        toc=example_toc(),
+        info=DiscInfo(title="Example Album"),
+    )
+    return prov

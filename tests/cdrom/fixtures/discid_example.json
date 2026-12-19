@@ -1,0 +1,518 @@
+{
+  "id": "49HHV7Eb8UKF3aQiNmu1GR8vKTY-",
+  "offsets": [
+    150,
+    15363,
+    32314,
+    46592,
+    63414,
+    80489
+  ],
+  "sectors": 95462,
+  "offset-count": 6,
+  "releases": [
+    {
+      "id": "eeeeeeee-0000-4000-8000-000000000001",
+      "title": "Example Album",
+      "date": "2001-02-03",
+      "barcode": "1234567890128",
+      "status": "Official",
+      "artist-credit": [
+        {
+          "name": "Example Artist",
+          "joinphrase": "",
+          "artist": {
+            "id": "aaaaaaaa-0000-4000-8000-000000000001",
+            "name": "Example Artist",
+            "sort-name": "Artist, Example"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "ffffffff-0000-4000-8000-000000000001",
+        "title": "Example Album"
+      },
+      "cover-art-archive": {
+        "front": true,
+        "back": false,
+        "artwork": true,
+        "count": 1,
+        "darkened": false
+      },
+      "media": [
+        {
+          "position": 1,
+          "format": "CD",
+          "track-count": 6,
+          "discs": [
+            {
+              "id": "OtherDiscIdOfTheSameRelease-",
+              "offsets": [
+                150,
+                15363,
+                32314,
+                46592,
+                63414,
+                80489
+              ],
+              "sectors": 95470,
+              "offset-count": 6
+            },
+            {
+              "id": "49HHV7Eb8UKF3aQiNmu1GR8vKTY-",
+              "offsets": [
+                150,
+                15363,
+                32314,
+                46592,
+                63414,
+                80489
+              ],
+              "sectors": 95462,
+              "offset-count": 6
+            }
+          ],
+          "tracks": [
+            {
+              "id": "cccccccc-0000-4000-8000-000000000001",
+              "number": "1",
+              "position": 1,
+              "title": "Example Track 1",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000001",
+                "title": "Example Track 1",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000002",
+              "number": "2",
+              "position": 2,
+              "title": "Example Track 2",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000002",
+                "title": "Example Track 2",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000003",
+              "number": "3",
+              "position": 3,
+              "title": "Example Track 3",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000003",
+                "title": "Example Track 3",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000004",
+              "number": "4",
+              "position": 4,
+              "title": "Example Track 4",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000004",
+                "title": "Example Track 4",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000005",
+              "number": "5",
+              "position": 5,
+              "title": "Example Track 5",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000005",
+                "title": "Example Track 5",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000006",
+              "number": "6",
+              "position": 6,
+              "title": "Example Track 6",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000006",
+                "title": "Example Track 6",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eeeeeeee-0000-4000-8000-000000000002",
+      "title": "Example Album",
+      "date": "2001",
+      "barcode": "",
+      "status": "Official",
+      "artist-credit": [
+        {
+          "name": "Example Artist",
+          "joinphrase": "",
+          "artist": {
+            "id": "aaaaaaaa-0000-4000-8000-000000000001",
+            "name": "Example Artist",
+            "sort-name": "Artist, Example"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "ffffffff-0000-4000-8000-000000000001",
+        "title": "Example Album"
+      },
+      "cover-art-archive": {
+        "front": false,
+        "back": false,
+        "artwork": false,
+        "count": 0,
+        "darkened": false
+      },
+      "media": [
+        {
+          "position": 1,
+          "format": "CD",
+          "track-count": 6,
+          "discs": [
+            {
+              "id": "49HHV7Eb8UKF3aQiNmu1GR8vKTY-",
+              "offsets": [
+                150,
+                15363,
+                32314,
+                46592,
+                63414,
+                80489
+              ],
+              "sectors": 95462,
+              "offset-count": 6
+            }
+          ],
+          "tracks": [
+            {
+              "id": "cccccccc-0000-4000-8000-000000000001",
+              "number": "1",
+              "position": 1,
+              "title": "Example Track 1",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000001",
+                "title": "Example Track 1",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000002",
+              "number": "2",
+              "position": 2,
+              "title": "Example Track 2",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000002",
+                "title": "Example Track 2",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000003",
+              "number": "3",
+              "position": 3,
+              "title": "Example Track 3",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000003",
+                "title": "Example Track 3",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000004",
+              "number": "4",
+              "position": 4,
+              "title": "Example Track 4",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000004",
+                "title": "Example Track 4",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000005",
+              "number": "5",
+              "position": 5,
+              "title": "Example Track 5",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000005",
+                "title": "Example Track 5",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cccccccc-0000-4000-8000-000000000006",
+              "number": "6",
+              "position": 6,
+              "title": "Example Track 6",
+              "artist-credit": [
+                {
+                  "name": "Example Artist",
+                  "joinphrase": "",
+                  "artist": {
+                    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                    "name": "Example Artist",
+                    "sort-name": "Artist, Example"
+                  }
+                }
+              ],
+              "recording": {
+                "id": "dddddddd-0000-4000-8000-000000000006",
+                "title": "Example Track 6",
+                "artist-credit": [
+                  {
+                    "name": "Example Artist",
+                    "joinphrase": "",
+                    "artist": {
+                      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+                      "name": "Example Artist",
+                      "sort-name": "Artist, Example"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
