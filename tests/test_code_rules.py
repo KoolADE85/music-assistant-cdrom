@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-CHECKED_FOLDERS = ("src", "tests")
+CHECKED_FOLDERS = ("cdrom", "tests")
 TYPING_MODULES = frozenset({"typing", "typing_extensions"})
 
 SUPPRESSION_COMMENT = re.compile(

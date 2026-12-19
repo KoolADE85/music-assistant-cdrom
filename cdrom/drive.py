@@ -15,7 +15,7 @@ import os
 import socket
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Self
+from typing import Self, final
 
 FRAMES_PER_SECOND = 75
 BYTES_PER_FRAME = 2352
@@ -100,15 +100,23 @@ class Toc:
         return following.start
 
 
+@final
 class _MsfOrLba(ctypes.Union):
+    lba: int
     _fields_ = (("msf", ctypes.c_ubyte * 3), ("lba", ctypes.c_int))
 
 
+@final
 class _TocHeader(ctypes.Structure):
+    first_track: int
+    last_track: int
     _fields_ = (("first_track", ctypes.c_ubyte), ("last_track", ctypes.c_ubyte))
 
 
+@final
 class _TocEntry(ctypes.Structure):
+    ctrl: int
+    addr: _MsfOrLba
     _fields_ = (
         ("track", ctypes.c_ubyte),
         ("adr", ctypes.c_ubyte, 4),
@@ -119,6 +127,7 @@ class _TocEntry(ctypes.Structure):
     )
 
 
+@final
 class _ReadAudio(ctypes.Structure):
     _fields_ = (
         ("addr", _MsfOrLba),
@@ -128,7 +137,11 @@ class _ReadAudio(ctypes.Structure):
     )
 
 
+@final
 class _SgIoHeader(ctypes.Structure):
+    status: int
+    host_status: int
+    driver_status: int
     _fields_ = (
         ("interface_id", ctypes.c_int),
         ("dxfer_direction", ctypes.c_int),
@@ -155,6 +168,7 @@ class _SgIoHeader(ctypes.Structure):
     )
 
 
+@final
 class Drive:
     """An open CD-ROM drive."""
 
@@ -199,7 +213,7 @@ class Drive:
         """
         header = _TocHeader()
         fcntl.ioctl(self._fd, _CDROMREADTOCHDR, header)
-        tracks = []
+        tracks: list[TocTrack] = []
         for number in range(header.first_track, header.last_track + 1):
             entry = self._read_toc_entry(number)
             tracks.append(

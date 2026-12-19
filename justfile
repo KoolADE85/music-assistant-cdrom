@@ -22,7 +22,7 @@ build-translations:
     import music_assistant
     from flatten_dict import flatten
 
-    provider = Path("src/cdrom")
+    provider = Path("cdrom")
     domain = json.loads((provider / "manifest.json").read_text())["domain"]
     strings = json.loads((provider / "strings.json").read_text())
     ma_texts = json.loads((Path(music_assistant.__file__).parent / "translations" / "en.json").read_text())

@@ -3,12 +3,15 @@ name = "music-assistant-cdrom"
 description = "Music Assistant provider that plays the local CD drive"
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
 authors = [{ name = "Adrian Borrmann", email = "hello@adrianborrmann.com" }]
 version = "0.1.0"
 requires-python = ">=3.14"
 # the provider runs inside Music Assistant, which brings everything it imports
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/KoolADE85/music-assistant-cdrom"
+Issues = "https://github.com/KoolADE85/music-assistant-cdrom/issues"
 
 [dependency-groups]
 dev = [
@@ -25,7 +28,6 @@ dev = [
 ]
 
 [tool.uv]
-# nothing to build or install: src/cdrom is mounted into Music Assistant as it is
 package = false
 cache-dir = ".uv-cache"
 # WebRTC and a profiler of the MA server; they need a C compiler and nothing here uses them
@@ -38,7 +40,7 @@ override-dependencies = [
 python-version = "3.14"
 
 [tool.ty.src]
-include = ["src", "tests"]
+include = ["cdrom", "tests"]
 
 [tool.ty.rules]
 all = "error"
@@ -48,7 +50,7 @@ error-on-warning = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = [
@@ -66,7 +68,7 @@ filterwarnings = ["error"]
 xfail_strict = true
 
 [tool.coverage.run]
-source = ["src"]
+source = ["cdrom"]
 branch = true
 data_file = "tests/.coverage"
 
@@ -75,8 +77,7 @@ fail_under = 95
 exclude_also = ["if TYPE_CHECKING:", "@overload"]
 
 [tool.ruff]
-src = ["src", "tests"]
-# Music Assistant's line length, so the provider can move upstream unchanged
+src = [".", "tests"]
 line-length = 100
 
 [tool.ruff.lint]
@@ -107,15 +108,16 @@ convention = "pep257"
 docstring-code-format = true
 
 [tool.vulture]
-paths = ["src"]
-# MA calls the @override methods, setup, throttler and media_type; the rest mirror kernel and MA names
+paths = ["cdrom"]
+# Music Assistant calls the provider's overrides of its base class methods
 ignore_decorators = ["@override"]
+# used outside the provider's own code, which is all vulture sees
 ignore_names = [
-    "setup",
-    "throttler",
-    "media_type",
-    "metadata",
-    "NO_INFO",
-    "DRIVE_NOT_READY",
+    "setup",            # the entry point MA's loader calls in the provider module
+    "throttler",        # read by MA's @throttle_with_retries on the MusicBrainz lookup
+    "media_type",       # a parameter of MA's get_stream_details, which the provider ignores
+    "metadata",         # set on the album for MA to read (its cover art)
+    "NO_INFO",          # DriveStatus mirrors every CDROM_DRIVE_STATUS value, so that
+    "DRIVE_NOT_READY",  # DriveStatus(result) accepts whatever the kernel returns
     "DISC_OK",
 ]

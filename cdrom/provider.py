@@ -8,7 +8,7 @@ import socket
 from collections.abc import AsyncGenerator
 from http import HTTPStatus
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, final, override
 
 from aiohttp import ClientError, ClientTimeout
 from music_assistant.controllers.cache import use_cache
@@ -83,6 +83,7 @@ _AUTOPLAY_OPTIONS = [
 ]
 
 
+@final
 class CdromProvider(MusicProvider):
     """Plays the audio CD in a local drive, which shows as one album in the library."""
 
@@ -167,11 +168,11 @@ class CdromProvider(MusicProvider):
     async def unload(self, is_removed: bool = False) -> None:
         """Stop watching the drive."""
         if self._uevent_socket is not None:
-            asyncio.get_running_loop().remove_reader(self._uevent_socket)
+            _ = asyncio.get_running_loop().remove_reader(self._uevent_socket)
             self._uevent_socket.close()
             self._uevent_socket = None
         if self._disc_task is not None:
-            self._disc_task.cancel()
+            _ = self._disc_task.cancel()
         await super().unload(is_removed)
 
     @property
@@ -299,7 +300,7 @@ class CdromProvider(MusicProvider):
 
     def _check_drive(self) -> str:
         with Drive(self._device) as drive:
-            drive.status()
+            _ = drive.status()
             return drive.device_number()
 
     def _warn_if_kernel_does_not_poll(self) -> None:
@@ -316,8 +317,8 @@ class CdromProvider(MusicProvider):
             return
         if int(poll_msecs) <= 0:
             self.logger.warning(
-                "The kernel does not poll %s for disc changes, so inserting or ejecting a "
-                "disc will not be noticed until the next library sync",
+                "The kernel does not poll %s for disc changes, so inserting or ejecting a disc "
+                + "will not be noticed until the next library sync",
                 self._device,
             )
 
@@ -350,7 +351,7 @@ class CdromProvider(MusicProvider):
     async def _current_disc(self) -> LoadedDisc | None:
         # a disc change replaces the task, so wait for the latest one to settle
         while (task := self._disc_task) is not None and not task.done():
-            await asyncio.wait({task})
+            _ = await asyncio.wait({task})
         return self._disc
 
     async def _require_disc(self, disc_id: str | None = None) -> LoadedDisc:
@@ -382,14 +383,14 @@ class CdromProvider(MusicProvider):
         current_id = self._disc.disc_id if self._disc else None
         if not self._library_synced or current_id != self._synced_disc_id:
             self.logger.debug("Starting library sync for disc %s", current_id)
-            await self.mass.music.start_sync(
+            _ = await self.mass.music.start_sync(
                 media_types=_SYNCED_MEDIA_TYPES, providers=[self.instance_id]
             )
             self._synced_disc_id = current_id
             self._library_synced = True
         if inserted and self._disc is not None:
             # a separate task: playing asks this provider for the disc, which waits for this load
-            self.mass.create_task(
+            _ = self.mass.create_task(
                 self._autoplay,
                 self._disc,
                 task_id=f"{self.instance_id}_autoplay",
