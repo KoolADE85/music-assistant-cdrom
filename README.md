@@ -11,11 +11,13 @@ When the disc is ejected, the album is removed from the library.
 
 ## Requirements
 
-This plugin requires a Linux host with host network access.
+This plugin was built and tested using a Music Assistant container directly. I have not tested or used the Home Assistant method of install. 
 
-The Music Assistant container needs direct access to your disc drive.
+The container needs `host` network access along with direct access to your disc drive.
 
 In Docker/Podman, pass the drive into the container. E.g. `--device /dev/sr0:/dev/cdrom`.
+
+The container host must be running Linux.
 
 
 ## Development
