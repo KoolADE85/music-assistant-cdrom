@@ -3,7 +3,7 @@
   "domain": "cdrom",
   "stage": "experimental",
   "name": "CD-ROM",
-  "description": "Bring back that nostalgia of CDs and liner notes, using an optical drive attached to the Music Assistant server.",
+  "description": "Play your compact discs in a cdrom drive attached to the Music Assistant server.",
   "codeowners": ["@KoolADE85"],
   "provides": ["album", "track"],
   "requirements": [],

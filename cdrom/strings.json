@@ -41,6 +41,6 @@
   },
   "manifest": {
     "name": "CD-ROM",
-    "description": "Play the audio CD in a drive attached to the Music Assistant server."
+    "description": "Play your compact discs in a cdrom drive attached to the Music Assistant server."
   }
 }
