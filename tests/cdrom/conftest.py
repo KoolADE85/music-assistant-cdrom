@@ -1,5 +1,6 @@
 """Shared fixtures for the CD-ROM provider tests."""
 
+import threading
 from typing import Any, ClassVar, NoReturn, Self
 from unittest.mock import AsyncMock, MagicMock
 
@@ -21,6 +22,9 @@ class FakeDrive:
     toc: ClassVar[Toc | OSError] = example_toc()
     cd_text: ClassVar[bytes | CdromError | None] = None
     reads: ClassVar[list[tuple[int, int]]] = []
+    read_error: ClassVar[OSError | None] = None
+    # when set, a read waits for it, so a test can cancel a stream in the middle of a read
+    read_gate: ClassVar[threading.Event | None] = None
     closed: ClassVar[int] = 0
 
     def __init__(self, device: str) -> None:
@@ -60,7 +64,11 @@ class FakeDrive:
         return self.cd_text
 
     def read_audio(self, start: int, frames: int) -> bytes:
-        """Record the read and return silence."""
+        """Record the read and return silence, or raise the configured error."""
+        if self.read_gate is not None:
+            _ = self.read_gate.wait()
+        if self.read_error is not None:
+            raise self.read_error
         self.reads.append((start, frames))
         return bytes(frames * BYTES_PER_FRAME)
 
@@ -83,6 +91,8 @@ def fake_drive(monkeypatch: pytest.MonkeyPatch) -> type[FakeDrive]:
     FakeDrive.toc = example_toc()
     FakeDrive.cd_text = None
     FakeDrive.reads = []
+    FakeDrive.read_error = None
+    FakeDrive.read_gate = None
     FakeDrive.closed = 0
     monkeypatch.setattr(provider, "Drive", FakeDrive)
     return FakeDrive

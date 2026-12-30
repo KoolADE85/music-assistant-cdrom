@@ -4,6 +4,7 @@ import asyncio
 import errno
 import logging
 import socket
+import threading
 from dataclasses import replace
 from http import HTTPStatus
 from pathlib import Path
@@ -376,6 +377,51 @@ async def test_stream_reads_the_track(
     assert fake_drive.reads[0][0] == toc.tracks[1].start
     assert len(audio) == (toc.tracks[2].start - toc.tracks[1].start) * BYTES_PER_FRAME
     assert details.duration == (toc.tracks[2].start - toc.tracks[1].start) // FRAMES_PER_SECOND
+    assert fake_drive.closed == 1
+
+
+async def test_stream_read_error_is_logged_and_raised(
+    cd_provider: CdromProvider, fake_drive: type[FakeDrive], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failed read ends the stream with its error, logs where and when, and closes the drive."""
+    caplog.set_level(logging.DEBUG)
+    toc = example_toc()
+    details = await cd_provider.get_stream_details(
+        track_item_id(EXAMPLE_DISC_ID, toc.first_track), MediaType.TRACK
+    )
+    fake_drive.read_error = OSError(errno.EIO, "Input/output error")
+
+    with pytest.raises(OSError, match="Input/output error"):
+        _ = [chunk async for chunk in cd_provider.get_audio_stream(details)]
+
+    assert "Read 1 of the stream failed" in caplog.text
+    assert fake_drive.closed == 1
+
+
+async def _play_first_track(cd_provider: CdromProvider) -> None:
+    """Stream the first track to its end."""
+    details = await cd_provider.get_stream_details(
+        track_item_id(EXAMPLE_DISC_ID, example_toc().first_track), MediaType.TRACK
+    )
+    _ = [chunk async for chunk in cd_provider.get_audio_stream(details)]
+
+
+async def test_abandoned_read_is_logged(
+    cd_provider: CdromProvider, fake_drive: type[FakeDrive], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A read the stream gives up on is logged with where it was and how long it ran."""
+    caplog.set_level(logging.DEBUG)
+    gate = threading.Event()
+    fake_drive.read_gate = gate
+    stream = asyncio.create_task(_play_first_track(cd_provider))
+    await asyncio.sleep(0.05)
+
+    _ = stream.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await stream
+    gate.set()
+
+    assert "Read 1 of the stream abandoned" in caplog.text
     assert fake_drive.closed == 1
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import errno
 import socket
+import time
 from collections.abc import AsyncGenerator
 from http import HTTPStatus
 from pathlib import Path
@@ -49,6 +50,8 @@ from .constants import (
     MUSICBRAINZ_TIMEOUT,
     MUSICBRAINZ_URL,
     READ_CHUNK_FRAMES,
+    SLOW_READ_SECONDS,
+    TIMED_READS,
 )
 from .discinfo import DiscInfo, calculate_disc_id, parse_cd_text, parse_musicbrainz_disc
 from .drive import (
@@ -290,10 +293,50 @@ class CdromProvider(MusicProvider):
         position = int(streamdetails.data["start"]) + seek_position * FRAMES_PER_SECOND
         end = int(streamdetails.data["end"])
         drive = await asyncio.to_thread(Drive, self._device)
+        reads = 0
         try:
+            asked = time.monotonic()
             while position < end:
                 frames = min(READ_CHUNK_FRAMES, end - position)
-                yield await asyncio.to_thread(drive.read_audio, position, frames)
+                started = time.monotonic()
+                try:
+                    audio = await asyncio.to_thread(drive.read_audio, position, frames)
+                except OSError as err:
+                    self.logger.warning(
+                        "Read %s of the stream failed: %s frames at frame %s, after %.2f s, "
+                        "asked for %.2f s after the previous one: %s",
+                        reads + 1,
+                        frames,
+                        position,
+                        time.monotonic() - started,
+                        started - asked,
+                        err,
+                    )
+                    raise
+                except asyncio.CancelledError:
+                    # the read itself runs on in its thread; this is when the stream gave up on it
+                    self.logger.debug(
+                        "Read %s of the stream abandoned: %s frames at frame %s, after %.2f s",
+                        reads + 1,
+                        frames,
+                        position,
+                        time.monotonic() - started,
+                    )
+                    raise
+                took = time.monotonic() - started
+                reads += 1
+                if reads <= TIMED_READS or took > SLOW_READ_SECONDS:
+                    self.logger.debug(
+                        "Read %s of the stream: %s frames at frame %s in %.2f s, "
+                        "asked for %.2f s after the previous one",
+                        reads,
+                        frames,
+                        position,
+                        took,
+                        started - asked,
+                    )
+                yield audio
+                asked = time.monotonic()
                 position += frames
         finally:
             drive.close()
@@ -442,6 +485,7 @@ class CdromProvider(MusicProvider):
         with Drive(self._device) as drive:
             if drive.status() in (DriveStatus.NO_DISC, DriveStatus.TRAY_OPEN):
                 return None
+            started = time.monotonic()
             try:
                 toc = drive.read_toc()
             except OSError as err:
@@ -451,24 +495,29 @@ class CdromProvider(MusicProvider):
             if not toc.audio_tracks:
                 self.logger.debug("The disc in %s has no audio tracks", self._device)
                 return None
+            self.logger.debug("Read the table of contents in %.2f s", time.monotonic() - started)
         return calculate_disc_id(toc), toc
 
     def _read_cd_text(self) -> bytes | None:
         with Drive(self._device) as drive:
+            started = time.monotonic()
             try:
                 cd_text = drive.read_cd_text()
             except CdromError as err:
                 self.logger.warning("Can not read CD-Text: %s", err)
                 cd_text = None
+            self.logger.debug("Read the CD-Text in %.2f s", time.monotonic() - started)
         return cd_text
 
     async def _lookup_disc_info(self, disc_id: str, toc: Toc) -> DiscInfo:
         if bool(self.config.get_value(CONF_MUSICBRAINZ_LOOKUP, True)):
+            started = time.monotonic()
             try:
                 data = await self._get_musicbrainz_disc(disc_id)
             except (ClientError, TimeoutError, RateLimited, ResourceTemporarilyUnavailable) as err:
                 self.logger.warning("MusicBrainz lookup of disc %s failed: %s", disc_id, err)
                 data = None
+            self.logger.debug("MusicBrainz lookup took %.2f s", time.monotonic() - started)
             if data is not None and (info := parse_musicbrainz_disc(data, disc_id, toc)):
                 return info
             self.logger.debug("MusicBrainz does not know disc %s", disc_id)
