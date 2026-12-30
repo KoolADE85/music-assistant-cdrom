@@ -46,10 +46,13 @@ from .constants import (
     CONF_AUTOPLAY_PLAYER,
     CONF_DEVICE,
     CONF_MUSICBRAINZ_LOOKUP,
+    CONF_READ_SPEED,
     DEFAULT_DEVICE,
     MUSICBRAINZ_TIMEOUT,
     MUSICBRAINZ_URL,
     READ_CHUNK_FRAMES,
+    READ_SPEED_DEFAULT,
+    READ_SPEEDS,
     SLOW_READ_SECONDS,
     TIMED_READS,
 )
@@ -72,6 +75,7 @@ from .parsers import (
 )
 
 if TYPE_CHECKING:
+    from music_assistant_models.config_entries import ProviderConfig
     from music_assistant_models.media_items import Album, Artist, Track
     from music_assistant_models.player_queue import PlayerQueue
 
@@ -100,6 +104,11 @@ class CdromProvider(MusicProvider):
     # load that is cancelled by the next disc change can not hide the change from the library
     _synced_disc_id: str | None = None
     _library_synced: bool = False
+    # set when the read speed goes back to the drive's maximum: the next stream sends it once
+    _restore_maximum_speed: bool = False
+    # streams with the drive open; a saved speed is only sent right away while there are none
+    _open_streams: int = 0
+    _speed_lock: asyncio.Lock
 
     @override
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
@@ -142,6 +151,15 @@ class CdromProvider(MusicProvider):
                 default_value=True,
             ),
             ConfigEntry(
+                key=CONF_READ_SPEED,
+                type=ConfigEntryType.STRING,
+                default_value=READ_SPEED_DEFAULT,
+                options=[
+                    ConfigValueOption(READ_SPEED_DEFAULT),
+                    *map(ConfigValueOption, READ_SPEEDS),
+                ],
+            ),
+            ConfigEntry(
                 key=CONF_DEVICE,
                 type=ConfigEntryType.STRING,
                 default_value=DEFAULT_DEVICE,
@@ -152,6 +170,7 @@ class CdromProvider(MusicProvider):
     @override
     async def handle_async_init(self) -> None:
         """Open the drive and start watching it for disc changes."""
+        self._speed_lock = asyncio.Lock()
         self._device = str(self.config.get_value(CONF_DEVICE, DEFAULT_DEVICE))
         try:
             self._device_number = await asyncio.to_thread(self._check_drive)
@@ -166,6 +185,25 @@ class CdromProvider(MusicProvider):
             raise SetupFailedError(msg) from err
         asyncio.get_running_loop().add_reader(self._uevent_socket, self._on_uevent)
         self._start_disc_load(inserted=False)
+
+    @override
+    async def update_config(self, config: ProviderConfig, changed_keys: set[str]) -> None:
+        """Take a new read speed without a reload, which would forget a speed to restore."""
+        if changed_keys != {f"values/{CONF_READ_SPEED}"}:
+            await super().update_config(config, changed_keys)
+            return
+        was_set = self._chosen_speed() is not None
+        self.config = config
+        self._restore_maximum_speed = was_set and self._chosen_speed() is None
+        async with self._speed_lock:
+            if self._open_streams:
+                self.logger.info("Read speed changed; it applies from the next track read")
+                return
+            try:
+                with await asyncio.to_thread(Drive, self._device) as drive:
+                    await self._send_speed(drive)
+            except OSError as err:
+                self.logger.warning("Can not open the drive to set the read speed: %s", err)
 
     @override
     async def unload(self, is_removed: bool = False) -> None:
@@ -294,7 +332,10 @@ class CdromProvider(MusicProvider):
         end = int(streamdetails.data["end"])
         drive = await asyncio.to_thread(Drive, self._device)
         reads = 0
+        self._open_streams += 1
         try:
+            async with self._speed_lock:
+                await self._send_speed(drive)
             asked = time.monotonic()
             while position < end:
                 frames = min(READ_CHUNK_FRAMES, end - position)
@@ -339,7 +380,28 @@ class CdromProvider(MusicProvider):
                 asked = time.monotonic()
                 position += frames
         finally:
+            self._open_streams -= 1
             drive.close()
+
+    def _chosen_speed(self) -> int | None:
+        """Return the read speed chosen in the settings, or None for the drive's maximum."""
+        value = str(self.config.get_value(CONF_READ_SPEED, READ_SPEED_DEFAULT))
+        return int(value) if value in READ_SPEEDS else None
+
+    async def _send_speed(self, drive: Drive) -> None:
+        """Send the chosen read speed, or the maximum once after going back to it."""
+        speed = self._chosen_speed()
+        if speed is None and not self._restore_maximum_speed:
+            return
+        try:
+            await asyncio.to_thread(drive.set_speed, 0 if speed is None else speed)
+        except OSError as err:
+            self.logger.warning("Can not set the read speed: %s", err)
+            return
+        self._restore_maximum_speed = False
+        self.logger.debug(
+            "Set the read speed to %s", "the maximum" if speed is None else f"{speed}x"
+        )
 
     def _check_drive(self) -> str:
         with Drive(self._device) as drive:

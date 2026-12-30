@@ -29,6 +29,7 @@ _CDROMREADTOCHDR = 0x5305
 _CDROMREADTOCENTRY = 0x5306
 _CDROMREADAUDIO = 0x530E
 _CDROM_DRIVE_STATUS = 0x5326
+_CDROM_SELECT_SPEED = 0x5322
 _SG_IO = 0x2285
 _CDROM_LBA = 0x01
 _CDROM_LEADOUT = 0xAA
@@ -204,6 +205,14 @@ class Drive:
     def status(self) -> DriveStatus:
         """Return whether the drive holds a disc."""
         return DriveStatus(fcntl.ioctl(self._fd, _CDROM_DRIVE_STATUS, _CDSL_CURRENT))
+
+    def set_speed(self, speed: int) -> None:
+        """
+        Set the fastest speed the drive may read at; the drive rounds it to one it supports.
+
+        :param speed: Speed as a multiple of normal CD playback (1x); 0 for the drive's maximum.
+        """
+        fcntl.ioctl(self._fd, _CDROM_SELECT_SPEED, speed)
 
     def read_toc(self) -> Toc:
         """

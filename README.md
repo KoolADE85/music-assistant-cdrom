@@ -9,6 +9,14 @@ When a disc is inserted, it becomes an album in the library: browse it, play any
 When the disc is ejected, the album is removed from the library.
 
 
+## Read speed
+
+The setting **Read speed** asks the drive to read no faster than the chosen speed: 2×, 4×, 8× or 16× normal CD playback. This is useful to keep your drive spinning quietly. Some drives also read worn or marginal discs more reliably at a lower speed.
+
+The setting is a request, not a guarantee. The drive has the final say and does not report its speed limit back, so Music Assistant can not show which speed is in effect.
+
+**Disc drive default**, the default, sends no speed commands to the drive, leaving it at its own defaults. 
+
 ## Requirements
 
 This plugin was built and tested using a Music Assistant container directly. I have not tested or used the Home Assistant method of install. 

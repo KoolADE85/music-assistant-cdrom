@@ -33,6 +33,7 @@ class FakeKernel:
     def __init__(self) -> None:
         """Hold an audio track, a data track and no CD-Text."""
         self.status = DriveStatus.DISC_OK
+        self.speeds: list[int] = []
         self.entries = {1: (0, 0), 2: (20000, DATA_TRACK_CTRL), 0xAA: (30000, 0)}
         self.cd_text: bytes | None = None
         self.sense = (0, 0)
@@ -47,6 +48,8 @@ class FakeKernel:
             arg.first_track, arg.last_track = 1, 2
         elif request == drive_module._CDROMREADTOCENTRY:
             arg.addr.lba, arg.ctrl = self.entries[arg.track]
+        elif request == drive_module._CDROM_SELECT_SPEED:
+            self.speeds.append(arg)
         elif request == drive_module._CDROMREADAUDIO:
             self.audio_reads.append((arg.addr.lba, arg.nframes))
             ctypes.memset(arg.buf, AUDIO_BYTE, arg.nframes * BYTES_PER_FRAME)
@@ -108,6 +111,15 @@ def test_drive_reads_status_and_toc(kernel: FakeKernel, device: str) -> None:
         ),
     )
     del kernel
+
+
+def test_drive_sets_speed(kernel: FakeKernel, device: str) -> None:
+    """The speed goes to the kernel as is; 0 asks for the drive's maximum."""
+    with Drive(device) as drive:
+        drive.set_speed(8)
+        drive.set_speed(0)
+
+    assert kernel.speeds == [8, 0]
 
 
 def test_drive_reads_audio(kernel: FakeKernel, device: str) -> None:

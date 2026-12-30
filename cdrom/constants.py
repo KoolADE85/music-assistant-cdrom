@@ -11,6 +11,10 @@ CONF_DEVICE: Final = "device"
 CONF_MUSICBRAINZ_LOOKUP: Final = "musicbrainz_lookup"
 DEFAULT_DEVICE: Final = "/dev/cdrom"
 CONF_AUTOPLAY: Final = "autoplay"
+CONF_READ_SPEED: Final = "read_speed"
+# the drive's own setting is left alone unless a speed is chosen
+READ_SPEED_DEFAULT: Final = "default"
+READ_SPEEDS: Final = ("2", "4", "8", "16")
 CONF_AUTOPLAY_PLAYER: Final = "autoplay_player"
 AUTOPLAY_OFF: Final = "off"
 AUTOPLAY_LAST_ACTIVE_PLAYER: Final = "__last_active__"

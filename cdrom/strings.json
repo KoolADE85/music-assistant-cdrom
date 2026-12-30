@@ -26,6 +26,17 @@
     "musicbrainz_lookup": {
       "label": "Look up discs on MusicBrainz",
       "description": "Get album, artist and track titles and cover art from MusicBrainz. When off, or when MusicBrainz does not know the disc, titles come from the CD-Text on the disc."
+    },
+    "read_speed": {
+      "label": "Read speed",
+      "description": "At the start of each track, attempt to limit the speed of the disc drive. Slower can be quieter and may result in fewer read errors. The drive itself always has the final say: it may choose an alternate speed, ignore this setting, or be overridden by another program outside Music Assistant.",
+      "options": {
+        "default": "Disc drive default",
+        "2": "2×",
+        "4": "4×",
+        "8": "8×",
+        "16": "16×"
+      }
     }
   },
   "manifest": {

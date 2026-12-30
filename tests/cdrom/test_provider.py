@@ -9,7 +9,7 @@ from dataclasses import replace
 from http import HTTPStatus
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, NoReturn
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -38,6 +38,8 @@ from cdrom.constants import (
     CONF_AUTOPLAY,
     CONF_AUTOPLAY_PLAYER,
     CONF_MUSICBRAINZ_LOOKUP,
+    CONF_READ_SPEED,
+    READ_SPEED_DEFAULT,
 )
 from cdrom.discinfo import Credit, DiscInfo
 from cdrom.drive import (
@@ -398,12 +400,151 @@ async def test_stream_read_error_is_logged_and_raised(
     assert fake_drive.closed == 1
 
 
+def _config_with(options: dict[str, Any]) -> MagicMock:
+    """Return a new config, as Music Assistant passes it to update_config: the old one stays."""
+    new_config = MagicMock()
+    new_config.get_value.side_effect = lambda key, default=None: options.get(key, default)
+    return new_config
+
+
 async def _play_first_track(cd_provider: CdromProvider) -> None:
     """Stream the first track to its end."""
     details = await cd_provider.get_stream_details(
         track_item_id(EXAMPLE_DISC_ID, example_toc().first_track), MediaType.TRACK
     )
     _ = [chunk async for chunk in cd_provider.get_audio_stream(details)]
+
+
+async def test_stream_leaves_the_speed_alone_by_default(
+    cd_provider: CdromProvider, fake_drive: type[FakeDrive]
+) -> None:
+    """With the drive's maximum chosen and never changed, no speed is sent at all."""
+    await _play_first_track(cd_provider)
+
+    assert fake_drive.speeds == []
+
+
+@pytest.mark.parametrize("options", [{CONF_READ_SPEED: "8"}])
+async def test_stream_sends_the_chosen_speed_before_reading(
+    cd_provider: CdromProvider, fake_drive: type[FakeDrive]
+) -> None:
+    """A chosen speed is sent before the first read of every stream."""
+    await _play_first_track(cd_provider)
+    await _play_first_track(cd_provider)
+
+    first_stream_reads = len(fake_drive.reads) // 2
+    assert fake_drive.speeds == [(8, 0), (8, first_stream_reads)]
+
+
+@pytest.mark.parametrize("options", [{CONF_READ_SPEED: "8"}])
+async def test_back_to_maximum_is_sent_once(
+    cd_provider: CdromProvider,
+    fake_drive: type[FakeDrive],
+) -> None:
+    """Going back to the drive's maximum sends it on save, and then never again."""
+    new_config = _config_with({CONF_READ_SPEED: READ_SPEED_DEFAULT})
+    await cd_provider.update_config(new_config, {f"values/{CONF_READ_SPEED}"})
+    await _play_first_track(cd_provider)
+    await _play_first_track(cd_provider)
+
+    assert fake_drive.speeds == [(0, 0)]
+
+
+async def test_saved_speed_is_sent_right_away(
+    cd_provider: CdromProvider, fake_drive: type[FakeDrive]
+) -> None:
+    """With no stream reading, a saved speed goes to the drive at once."""
+    await cd_provider.update_config(
+        _config_with({CONF_READ_SPEED: "8"}), {f"values/{CONF_READ_SPEED}"}
+    )
+
+    assert fake_drive.speeds == [(8, 0)]
+    assert fake_drive.closed == 1
+
+
+@pytest.mark.parametrize("options", [{CONF_READ_SPEED: "8"}])
+async def test_saved_speed_waits_for_a_reading_stream(
+    cd_provider: CdromProvider, fake_drive: type[FakeDrive]
+) -> None:
+    """While a stream reads, a saved maximum waits for the next stream, which sends it."""
+    cd_provider._open_streams = 1
+    new_config = _config_with({CONF_READ_SPEED: READ_SPEED_DEFAULT})
+    await cd_provider.update_config(new_config, {f"values/{CONF_READ_SPEED}"})
+    assert fake_drive.speeds == []
+    cd_provider._open_streams = 0
+
+    await _play_first_track(cd_provider)
+
+    assert fake_drive.speeds == [(0, 0)]
+
+
+async def test_saved_speed_with_unopenable_drive_is_logged(
+    cd_provider: CdromProvider, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A drive that can not be opened on save is logged; the next stream sends the speed."""
+
+    def refuse(device: str) -> NoReturn:
+        raise OSError(errno.ENOENT, "No such file or directory", device)
+
+    monkeypatch.setattr(provider, "Drive", refuse)
+
+    await cd_provider.update_config(
+        _config_with({CONF_READ_SPEED: "8"}), {f"values/{CONF_READ_SPEED}"}
+    )
+
+    assert "Can not open the drive to set the read speed" in caplog.text
+
+
+@pytest.mark.usefixtures("fake_drive")
+async def test_speed_change_does_not_reload(cd_provider: CdromProvider, mass: MagicMock) -> None:
+    """A changed speed is taken as is: a reload would forget a speed still to restore."""
+    new_config = _config_with({CONF_READ_SPEED: "4"})
+    await cd_provider.update_config(new_config, {f"values/{CONF_READ_SPEED}"})
+
+    mass.call_later.assert_not_called()
+    assert cd_provider.config is new_config
+    assert not cd_provider._restore_maximum_speed
+
+
+async def test_other_changes_reload(
+    cd_provider: CdromProvider, mass: MagicMock, config: MagicMock
+) -> None:
+    """Any other change goes to Music Assistant's handling, which reloads the provider."""
+    changed = {f"values/{CONF_READ_SPEED}", f"values/{CONF_MUSICBRAINZ_LOOKUP}"}
+
+    await cd_provider.update_config(config, changed)
+
+    mass.call_later.assert_called_once()
+
+
+@pytest.mark.parametrize("options", [{CONF_READ_SPEED: "8"}])
+async def test_speed_error_is_logged_and_playback_goes_on(
+    cd_provider: CdromProvider, fake_drive: type[FakeDrive], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A drive that refuses the speed still plays, at whatever speed it reads."""
+    fake_drive.speed_error = OSError(errno.EINVAL, "Invalid argument")
+
+    await _play_first_track(cd_provider)
+
+    assert "Can not set the read speed" in caplog.text
+    assert fake_drive.reads
+
+
+@pytest.mark.parametrize("options", [{CONF_READ_SPEED: "8"}])
+async def test_failed_restore_is_tried_again(
+    cd_provider: CdromProvider,
+    fake_drive: type[FakeDrive],
+) -> None:
+    """A maximum that could not be restored on save is sent again with the next stream."""
+    fake_drive.speed_error = OSError(errno.EIO, "Input/output error")
+    new_config = _config_with({CONF_READ_SPEED: READ_SPEED_DEFAULT})
+    await cd_provider.update_config(new_config, {f"values/{CONF_READ_SPEED}"})
+    fake_drive.speed_error = None
+
+    await _play_first_track(cd_provider)
+    await _play_first_track(cd_provider)
+
+    assert fake_drive.speeds == [(0, 0)]
 
 
 async def test_abandoned_read_is_logged(
