@@ -55,6 +55,7 @@ from .constants import (
     READ_SPEEDS,
     SLOW_READ_SECONDS,
     TIMED_READS,
+    TROUBLE_READ_SECONDS,
 )
 from .discinfo import DiscInfo, calculate_disc_id, parse_cd_text, parse_musicbrainz_disc
 from .drive import (
@@ -332,6 +333,10 @@ class CdromProvider(MusicProvider):
         end = int(streamdetails.data["end"])
         drive = await asyncio.to_thread(Drive, self._device)
         reads = 0
+        # reads count as trouble only once one was fast: the first reads spin the drive up
+        spun_up = False
+        trouble: list[str] = []
+        slow: list[float] = []
         self._open_streams += 1
         try:
             async with self._speed_lock:
@@ -343,6 +348,7 @@ class CdromProvider(MusicProvider):
                 try:
                     audio = await asyncio.to_thread(drive.read_audio, position, frames)
                 except OSError as err:
+                    trouble.append("a failed read")
                     self.logger.warning(
                         "Read %s of the stream failed: %s frames at frame %s, after %.2f s, "
                         "asked for %.2f s after the previous one: %s",
@@ -356,6 +362,7 @@ class CdromProvider(MusicProvider):
                     raise
                 except asyncio.CancelledError:
                     # the read itself runs on in its thread; this is when the stream gave up on it
+                    trouble.append("an abandoned read")
                     self.logger.debug(
                         "Read %s of the stream abandoned: %s frames at frame %s, after %.2f s",
                         reads + 1,
@@ -366,6 +373,9 @@ class CdromProvider(MusicProvider):
                     raise
                 took = time.monotonic() - started
                 reads += 1
+                if spun_up and took > TROUBLE_READ_SECONDS:
+                    slow.append(took)
+                spun_up = spun_up or took <= SLOW_READ_SECONDS
                 if reads <= TIMED_READS or took > SLOW_READ_SECONDS:
                     self.logger.debug(
                         "Read %s of the stream: %s frames at frame %s in %.2f s, "
@@ -382,11 +392,29 @@ class CdromProvider(MusicProvider):
         finally:
             self._open_streams -= 1
             drive.close()
+            if slow:
+                trouble.insert(
+                    0,
+                    f"{len(slow)} slow read{'s' if len(slow) > 1 else ''} "
+                    f"({', '.join(f'{took:.1f} s' for took in slow)})",
+                )
+            if trouble:
+                self.logger.info(
+                    "Track %s, read at %s, had %s",
+                    split_track_item_id(streamdetails.item_id)[1],
+                    self._speed_name(),
+                    ", ".join(trouble),
+                )
 
     def _chosen_speed(self) -> int | None:
         """Return the read speed chosen in the settings, or None for the drive's maximum."""
         value = str(self.config.get_value(CONF_READ_SPEED, READ_SPEED_DEFAULT))
         return int(value) if value in READ_SPEEDS else None
+
+    def _speed_name(self) -> str:
+        """Return the chosen read speed as the log names it."""
+        speed = self._chosen_speed()
+        return "the disc drive default" if speed is None else f"{speed}x"
 
     async def _send_speed(self, drive: Drive) -> None:
         """Send the chosen read speed, or the maximum once after going back to it."""

@@ -563,7 +563,85 @@ async def test_abandoned_read_is_logged(
     gate.set()
 
     assert "Read 1 of the stream abandoned" in caplog.text
+    assert "had an abandoned read" in caplog.text
     assert fake_drive.closed == 1
+
+
+class _ReadClock:
+    """A clock for the provider that each fake read moves on by the next given duration."""
+
+    def __init__(self, durations: list[float]) -> None:
+        """Take the durations of the first reads; later reads take 0.1 s."""
+        self.now = 0.0
+        self.durations = durations
+
+    def monotonic(self) -> float:
+        """Return the current time."""
+        return self.now
+
+    def read(self) -> None:
+        """Pass the time of one read."""
+        self.now += self.durations.pop(0) if self.durations else 0.1
+
+
+def _time_reads(
+    monkeypatch: pytest.MonkeyPatch, fake_drive: type[FakeDrive], durations: list[float]
+) -> None:
+    """Make the fake drive's reads take the given durations on the provider's clock."""
+    clock = _ReadClock(durations)
+    monkeypatch.setattr(provider, "time", clock)
+    read_audio = fake_drive.read_audio
+
+    def timed_read(drive: FakeDrive, start: int, frames: int) -> bytes:
+        clock.read()
+        return read_audio(drive, start, frames)
+
+    monkeypatch.setattr(fake_drive, "read_audio", timed_read)
+
+
+async def test_clean_track_logs_no_summary(
+    cd_provider: CdromProvider, fake_drive: type[FakeDrive], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A track read without trouble adds nothing to the log at the normal level."""
+    caplog.set_level(logging.INFO)
+
+    await _play_first_track(cd_provider)
+
+    assert fake_drive.reads
+    assert "had" not in caplog.text
+
+
+@pytest.mark.parametrize("options", [{CONF_READ_SPEED: "8"}])
+async def test_slow_reads_after_spin_up_are_summed_up(
+    cd_provider: CdromProvider,
+    fake_drive: type[FakeDrive],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Slow reads once the drive has spun up get one line; the spin-up's slow reads do not."""
+    caplog.set_level(logging.INFO)
+    _time_reads(monkeypatch, fake_drive, [2.5, 1.0, 0.1, 3.8, 0.1, 2.9])
+
+    await _play_first_track(cd_provider)
+
+    assert "Track 1, read at 8x, had 2 slow reads (3.8 s, 2.9 s)" in caplog.text
+
+
+async def test_failed_read_is_summed_up(
+    cd_provider: CdromProvider, fake_drive: type[FakeDrive], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failed read is a warning and is named in the track's line."""
+    caplog.set_level(logging.INFO)
+    fake_drive.read_error = OSError(errno.EIO, "Input/output error")
+
+    with pytest.raises(OSError, match="Input/output error"):
+        await _play_first_track(cd_provider)
+
+    assert any(
+        record.levelno == logging.WARNING and "failed" in record.getMessage()
+        for record in caplog.records
+    )
+    assert "Track 1, read at the disc drive default, had a failed read" in caplog.text
 
 
 async def test_stream_seeks(cd_provider: CdromProvider, fake_drive: type[FakeDrive]) -> None:

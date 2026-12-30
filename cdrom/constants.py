@@ -30,6 +30,8 @@ READ_CHUNK_FRAMES: Final = 75
 # the first reads of a stream are timed in the debug log, later ones only when slower than this
 TIMED_READS: Final = 10
 SLOW_READ_SECONDS: Final = 0.5
+# a read this slow, once the drive has spun up, is likely the drive re-reading a difficult spot
+TROUBLE_READ_SECONDS: Final = 2.0
 
 # "cdda" (CD Digital Audio) and zeros mark the fake release id of a disc at a glance
 CD_RELEASE_ID_PREFIX: Final = "cdda0000-0000-0000-0000-"
