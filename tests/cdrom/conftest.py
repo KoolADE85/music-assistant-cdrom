@@ -1,6 +1,6 @@
 """Shared fixtures for the CD-ROM provider tests."""
 
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, NoReturn, Self
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -63,6 +63,17 @@ class FakeDrive:
         """Record the read and return silence."""
         self.reads.append((start, frames))
         return bytes(frames * BYTES_PER_FRAME)
+
+
+@pytest.fixture(autouse=True)
+def no_real_drive(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail a test that opens a drive without faking it, rather than read the host's drive."""
+
+    def refuse(device: str) -> NoReturn:
+        msg = f"the test opened the real drive {device}; use the fake_drive fixture"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(provider, "Drive", refuse)
 
 
 @pytest.fixture
