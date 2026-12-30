@@ -370,8 +370,8 @@ class CdromProvider(MusicProvider):
             self._disc = None
             self.logger.info("No audio CD in %s", self._device)
         else:
-            disc_id, toc, cd_text = loaded
-            info = await self._lookup_disc_info(disc_id, toc, cd_text)
+            disc_id, toc = loaded
+            info = await self._lookup_disc_info(disc_id, toc)
             self._disc = LoadedDisc(disc_id=disc_id, toc=toc, info=info)
             self.logger.info(
                 "Audio CD in %s: %s (%s tracks, disc id %s)",
@@ -438,7 +438,7 @@ class CdromProvider(MusicProvider):
             key=lambda q: (q.state == PlaybackState.PLAYING, q.elapsed_time_last_updated),
         )
 
-    def _read_disc(self) -> tuple[str, Toc, bytes | None] | None:
+    def _read_disc(self) -> tuple[str, Toc] | None:
         with Drive(self._device) as drive:
             if drive.status() in (DriveStatus.NO_DISC, DriveStatus.TRAY_OPEN):
                 return None
@@ -451,14 +451,18 @@ class CdromProvider(MusicProvider):
             if not toc.audio_tracks:
                 self.logger.debug("The disc in %s has no audio tracks", self._device)
                 return None
+        return calculate_disc_id(toc), toc
+
+    def _read_cd_text(self) -> bytes | None:
+        with Drive(self._device) as drive:
             try:
                 cd_text = drive.read_cd_text()
             except CdromError as err:
                 self.logger.warning("Can not read CD-Text: %s", err)
                 cd_text = None
-        return calculate_disc_id(toc), toc, cd_text
+        return cd_text
 
-    async def _lookup_disc_info(self, disc_id: str, toc: Toc, cd_text: bytes | None) -> DiscInfo:
+    async def _lookup_disc_info(self, disc_id: str, toc: Toc) -> DiscInfo:
         if bool(self.config.get_value(CONF_MUSICBRAINZ_LOOKUP, True)):
             try:
                 data = await self._get_musicbrainz_disc(disc_id)
@@ -468,6 +472,8 @@ class CdromProvider(MusicProvider):
             if data is not None and (info := parse_musicbrainz_disc(data, disc_id, toc)):
                 return info
             self.logger.debug("MusicBrainz does not know disc %s", disc_id)
+        # read only now: a disc that MusicBrainz knows is spared a read of seconds
+        cd_text = await asyncio.to_thread(self._read_cd_text)
         if cd_text is not None and (info := parse_cd_text(cd_text)):
             return info
         return DiscInfo()

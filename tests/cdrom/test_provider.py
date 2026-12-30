@@ -147,10 +147,9 @@ async def _insert_disc(
 ) -> None:
     disc = cd_provider._disc
     assert disc is not None
-    monkeypatch.setattr(
-        cd_provider, "_read_disc", MagicMock(return_value=(disc.disc_id, disc.toc, None))
-    )
+    monkeypatch.setattr(cd_provider, "_read_disc", MagicMock(return_value=(disc.disc_id, disc.toc)))
     monkeypatch.setattr(cd_provider, "_get_musicbrainz_disc", AsyncMock(return_value=None))
+    monkeypatch.setattr(cd_provider, "_read_cd_text", MagicMock(return_value=None))
     tasks: list[asyncio.Task[None]] = []
 
     def create_task(target: Any, *args: object, **_kwargs: object) -> asyncio.Task[None]:
@@ -395,13 +394,20 @@ async def test_stream_seeks(cd_provider: CdromProvider, fake_drive: type[FakeDri
     assert len(audio) == expected_frames * BYTES_PER_FRAME
 
 
-async def test_read_disc_returns_id_toc_and_cd_text(
+async def test_read_disc_returns_id_and_toc(
     cd_provider: CdromProvider, fake_drive: type[FakeDrive]
 ) -> None:
-    """An audio disc is read as its disc id, table of contents and CD-Text."""
+    """An audio disc is read as its disc id and table of contents, without its CD-Text."""
+    fake_drive.cd_text = CdromError(errno.EIO, "CD-Text must not be read here")
+
+    assert cd_provider._read_disc() == (EXAMPLE_DISC_ID, example_toc())
+
+
+def test_read_cd_text(cd_provider: CdromProvider, fake_drive: type[FakeDrive]) -> None:
+    """The CD-Text is read as its raw packs."""
     fake_drive.cd_text = b"packs"
 
-    assert cd_provider._read_disc() == (EXAMPLE_DISC_ID, example_toc(), b"packs")
+    assert cd_provider._read_cd_text() == b"packs"
 
 
 @pytest.mark.parametrize("status", [DriveStatus.NO_DISC, DriveStatus.TRAY_OPEN])
@@ -437,13 +443,11 @@ def test_read_data_disc(cd_provider: CdromProvider, fake_drive: type[FakeDrive])
     assert cd_provider._read_disc() is None
 
 
-def test_read_disc_with_unreadable_cd_text(
-    cd_provider: CdromProvider, fake_drive: type[FakeDrive]
-) -> None:
+def test_unreadable_cd_text(cd_provider: CdromProvider, fake_drive: type[FakeDrive]) -> None:
     """A CD-Text read error leaves the disc without CD-Text."""
     fake_drive.cd_text = CdromError(errno.EIO, "READ TOC (CD-Text) failed")
 
-    assert cd_provider._read_disc() == (EXAMPLE_DISC_ID, example_toc(), None)
+    assert cd_provider._read_cd_text() is None
 
 
 async def test_musicbrainz_wins_over_cd_text(
@@ -452,12 +456,14 @@ async def test_musicbrainz_wins_over_cd_text(
     """With the lookup on, MusicBrainz metadata is used when MusicBrainz knows the disc."""
     fixture = load_fixture("discid_example.json")
     monkeypatch.setattr(cd_provider, "_get_musicbrainz_disc", AsyncMock(return_value=fixture))
-    cd_text = cd_text_packs(0x80, ["CD-Text Title"])
+    read_cd_text = MagicMock(return_value=cd_text_packs(0x80, ["CD-Text Title"]))
+    monkeypatch.setattr(cd_provider, "_read_cd_text", read_cd_text)
 
-    info = await cd_provider._lookup_disc_info(EXAMPLE_DISC_ID, example_toc(), cd_text)
+    info = await cd_provider._lookup_disc_info(EXAMPLE_DISC_ID, example_toc())
 
     assert info.title == "Example Album"
     assert info.mb_release_id is not None
+    read_cd_text.assert_not_called()
 
 
 async def test_cd_text_when_musicbrainz_fails(
@@ -467,8 +473,9 @@ async def test_cd_text_when_musicbrainz_fails(
     failing = AsyncMock(side_effect=ClientError("network down"))
     monkeypatch.setattr(cd_provider, "_get_musicbrainz_disc", failing)
     cd_text = cd_text_packs(0x80, ["CD-Text Title"])
+    monkeypatch.setattr(cd_provider, "_read_cd_text", MagicMock(return_value=cd_text))
 
-    info = await cd_provider._lookup_disc_info(EXAMPLE_DISC_ID, example_toc(), cd_text)
+    info = await cd_provider._lookup_disc_info(EXAMPLE_DISC_ID, example_toc())
 
     assert info.title == "CD-Text Title"
 
@@ -480,8 +487,9 @@ async def test_lookup_off_skips_musicbrainz(
     """With the lookup off, MusicBrainz is not asked."""
     lookup = AsyncMock()
     monkeypatch.setattr(cd_provider, "_get_musicbrainz_disc", lookup)
+    monkeypatch.setattr(cd_provider, "_read_cd_text", MagicMock(return_value=None))
 
-    info = await cd_provider._lookup_disc_info(EXAMPLE_DISC_ID, example_toc(), None)
+    info = await cd_provider._lookup_disc_info(EXAMPLE_DISC_ID, example_toc())
 
     lookup.assert_not_called()
     assert info == DiscInfo()
@@ -539,7 +547,7 @@ async def test_album_from_musicbrainz_has_cover_and_ids(
     """A MusicBrainz match gives the album its cover art and MusicBrainz ids."""
     fixture = load_fixture("discid_example.json")
     monkeypatch.setattr(cd_provider, "_get_musicbrainz_disc", AsyncMock(return_value=fixture))
-    info = await cd_provider._lookup_disc_info(EXAMPLE_DISC_ID, example_toc(), None)
+    info = await cd_provider._lookup_disc_info(EXAMPLE_DISC_ID, example_toc())
     cd_provider._disc = LoadedDisc(EXAMPLE_DISC_ID, example_toc(), info)
 
     album = await cd_provider.get_album(EXAMPLE_DISC_ID)
@@ -586,10 +594,9 @@ async def test_same_disc_does_not_sync(
     cd_provider._library_synced = True
     cd_provider._synced_disc_id = EXAMPLE_DISC_ID
     toc = example_toc()
-    monkeypatch.setattr(
-        cd_provider, "_read_disc", MagicMock(return_value=(EXAMPLE_DISC_ID, toc, None))
-    )
+    monkeypatch.setattr(cd_provider, "_read_disc", MagicMock(return_value=(EXAMPLE_DISC_ID, toc)))
     monkeypatch.setattr(cd_provider, "_get_musicbrainz_disc", AsyncMock(return_value=None))
+    monkeypatch.setattr(cd_provider, "_read_cd_text", MagicMock(return_value=None))
 
     await cd_provider._load_disc(inserted=False)
 
