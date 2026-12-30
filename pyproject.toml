@@ -4,7 +4,7 @@ description = "Music Assistant provider that plays the local CD drive"
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "Adrian Borrmann", email = "hello@adrianborrmann.com" }]
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.14"
 # the provider runs inside Music Assistant, which brings everything it imports
 dependencies = []
