@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+import pytest
 from music_assistant import providers
 from music_assistant_models.provider import ProviderManifest
 
@@ -88,9 +89,10 @@ def test_translations_match_the_texts() -> None:
         assert _text_keys(_read_object(path)) <= texts, path.name
 
 
-def test_icon_only_draws() -> None:
-    """The icon is a small SVG without declarations or elements from outside SVG."""
-    content = (PROVIDER / "icon.svg").read_text(encoding="utf-8")
+@pytest.mark.parametrize("name", ["icon.svg", "icon_dark.svg", "icon_monochrome.svg"])
+def test_icon_only_draws(name: str) -> None:
+    """Each icon is a small SVG without declarations or elements from outside SVG."""
+    content = (PROVIDER / name).read_text(encoding="utf-8")
     assert len(content.encode()) <= MAX_ICON_BYTES
     assert "<!" not in content.replace("<!--", "")
     root = ET.fromstring(content)
