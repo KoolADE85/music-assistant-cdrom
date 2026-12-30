@@ -617,7 +617,8 @@ class CdromProvider(MusicProvider):
             return info
         return DiscInfo()
 
-    @use_cache(86400 * 30)
+    # "not found" is not stored: a disc may be added to MusicBrainz, or a busy server may say so
+    @use_cache(86400 * 30, cache_none=False)
     @throttle_with_retries
     async def _get_musicbrainz_disc(self, disc_id: str) -> dict[str, Any] | None:
         """

@@ -760,11 +760,8 @@ async def test_lookup_off_skips_musicbrainz(
     assert info == DiscInfo()
 
 
-async def test_musicbrainz_lookup_is_cached(cd_provider: CdromProvider, mass: MagicMock) -> None:
-    """The lookup goes through MA's cache, and asks MusicBrainz on a cache miss."""
-    mass.cache.get_with_freshness = AsyncMock(return_value=(None, False, False))
-    mass.cache.set = AsyncMock()
-    mass.http_session.get.return_value = FakeResponse(200, {"releases": []})
+def _run_tasks(mass: MagicMock) -> list[asyncio.Future[None]]:
+    """Make MA's create_task run its target, and return the started tasks."""
     background: list[asyncio.Future[None]] = []
 
     def create_task(target: Any, *args: object, **_kwargs: object) -> asyncio.Future[None]:
@@ -772,10 +769,45 @@ async def test_musicbrainz_lookup_is_cached(cd_provider: CdromProvider, mass: Ma
         return background[-1]
 
     mass.create_task.side_effect = create_task
+    return background
+
+
+async def test_musicbrainz_lookup_is_cached(cd_provider: CdromProvider, mass: MagicMock) -> None:
+    """The lookup goes through MA's cache, and asks MusicBrainz on a cache miss."""
+    mass.cache.get_with_freshness = AsyncMock(return_value=(None, False, False))
+    mass.cache.set = AsyncMock()
+    mass.http_session.get.return_value = FakeResponse(200, {"releases": []})
+    background = _run_tasks(mass)
 
     assert await cd_provider._get_musicbrainz_disc(EXAMPLE_DISC_ID) == {"releases": []}
     await asyncio.gather(*background)
     mass.cache.set.assert_awaited_once()
+
+
+async def test_unknown_disc_is_not_cached(cd_provider: CdromProvider, mass: MagicMock) -> None:
+    """A stored "not found" is asked again, and a new "not found" is not stored."""
+    mass.cache.get_with_freshness = AsyncMock(return_value=(None, True, True))
+    mass.cache.set = AsyncMock()
+    background = _run_tasks(mass)
+    mass.http_session.get.return_value = FakeResponse(404, {})
+
+    assert await cd_provider._get_musicbrainz_disc(EXAMPLE_DISC_ID) is None
+    await asyncio.gather(*background)
+    mass.http_session.get.assert_called_once()
+    mass.cache.set.assert_not_awaited()
+
+
+async def test_failed_lookup_is_not_cached(cd_provider: CdromProvider, mass: MagicMock) -> None:
+    """A lookup that fails is not stored, so the next insert asks again."""
+    mass.cache.get_with_freshness = AsyncMock(return_value=(None, False, False))
+    mass.cache.set = AsyncMock()
+    background = _run_tasks(mass)
+    mass.http_session.get.return_value = FakeResponse(500, {})
+
+    with pytest.raises(ClientResponseError):
+        await cd_provider._get_musicbrainz_disc(EXAMPLE_DISC_ID)
+    await asyncio.gather(*background, return_exceptions=True)
+    mass.cache.set.assert_not_awaited()
 
 
 async def test_musicbrainz_unknown_disc(cd_provider: CdromProvider, mass: MagicMock) -> None:
